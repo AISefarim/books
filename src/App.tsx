@@ -171,8 +171,8 @@ export default function App() {
   // /chat is a standalone page - no book/video data needed, so it doesn't
   // wait on the shared-link data-loaded gate below.
   useEffect(() => {
-    if (window.location.pathname === '/chat') {
-      setActiveTab('chat');
+    if (window.location.pathname === '/chat' || /^\/q\/[A-Za-z0-9]{6,16}$/.test(window.location.pathname)) {
+      setActiveTab('chat');   // /q/<id>: a shared Super Agent answer, opened in the chat
     }
     if (window.location.pathname === '/contact') {
       setActiveTab('contact');

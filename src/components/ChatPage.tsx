@@ -611,6 +611,51 @@ function buildSingleMessageText(m: ChatMessage, forSharing: boolean, question?: 
   return appendLinks(body + formatSourcesList(m.sources));
 }
 
+// A shared answer: the WhatsApp/SMS message carries the question and the first 10 lines, then a link to the whole
+// answer (aisefarim.com/q/<id>), which opens it in Super Agent so the reader can keep reading and ask follow-ups.
+const SHARE_LINES = 10;
+function answerPreview(content: string): { text: string; cut: boolean } {
+  const lines = markdownToPlainText(content).split('\n').filter((l) => l.trim());
+  let text = lines.slice(0, SHARE_LINES).join('\n');
+  let cut = lines.length > SHARE_LINES;
+  if (text.length > 1100) { text = text.slice(0, 1100).replace(/\s+\S*$/, ''); cut = true; }
+  return { text, cut };
+}
+
+async function saveSharedAnswer(m: ChatMessage, question?: string): Promise<string | null> {
+  try {
+    const r = await fetch(`${CHAT_WORKER_URL.replace(/\/$/, '')}/share`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({ q: question || '', a: m.content, sources: m.sources || [] }),
+    });
+    if (!r.ok) return null;
+    const { id } = await r.json();
+    return id ? `https://aisefarim.com/q/${id}` : null;
+  } catch { return null; }
+}
+
+function buildLinkedShareText(m: ChatMessage, link: string, question?: string): string {
+  const q = question?.trim();
+  const { text, cut } = answerPreview(m.content);
+  const body = `🎙️ *${BRAND_TITLE}*\n\n${q ? `*Q:* ${q}\n\n*A:* ` : ''}${text}${cut ? ' …' : ''}\n\n📖 *Keep reading the full answer:*\n${link}`;
+  return appendLinks(body);
+}
+
+// WhatsApp needs its window opened during the tap (or the browser blocks it), so it opens first and is pointed at
+// the message once the answer is saved. If saving fails, the old short message (no link) goes out instead.
+async function shareAnswer(m: ChatMessage, via: 'wa' | 'sms', question?: string) {
+  if (EMBED) { (via === 'wa' ? shareToWhatsApp : shareToSms)(buildSingleMessageText(m, true, question)); return; }
+  const w = via === 'wa' ? window.open('about:blank', '_blank') : null;
+  const link = await saveSharedAnswer(m, question);
+  const text = link ? buildLinkedShareText(m, link, question) : buildSingleMessageText(m, true, question);
+  if (via === 'wa') {
+    const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+    if (w) w.location.href = url; else window.open(url, '_blank');
+  } else {
+    window.location.href = `sms:?body=${encodeURIComponent(text)}`;
+  }
+}
+
 function shareToWhatsApp(text: string) {
   window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
 }
@@ -975,6 +1020,17 @@ function PagesCounter() {
 
 export function ChatPage({ onExit, embedded = false, books = NO_BOOKS, media = NO_MEDIA, categoryThumbnails = NO_THUMBS }: { onExit: () => void; embedded?: boolean; books?: Book[]; media?: MediaItem[]; categoryThumbnails?: Record<string, string> }) {
   const [messages, setMessages] = useState<ChatMessage[]>(loadHistory);
+  // Opened from a shared link (aisefarim.com/q/<id>): show that question and its whole answer, after the reader's own chat
+  useEffect(() => {
+    const sm = window.location.pathname.match(/^\/q\/([A-Za-z0-9]{6,16})$/);
+    if (!sm) return;
+    fetch(`${CHAT_WORKER_URL.replace(/\/$/, '')}/share/${sm[1]}`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!d?.a) return;
+      const shared: ChatMessage[] = [...(d.q ? [{ role: 'user' as const, content: d.q }] : []), { role: 'assistant', content: d.a, sources: d.sources || [] }];
+      setMessages((prev) => (prev.length && prev[prev.length - 1]?.content === d.a ? prev : [...prev, ...shared]));
+      window.history.replaceState({}, '', '/chat');
+    }).catch(() => {});
+  }, []);
   // Long histories made the app slow on phones: draw only the latest messages unless asked.
   const [showAll, setShowAll] = useState(false);
   const VISIBLE = 20;
@@ -1332,14 +1388,14 @@ export function ChatPage({ onExit, embedded = false, books = NO_BOOKS, media = N
                     {copiedIndex === i ? 'Copied' : 'Copy'}
                   </button>
                   <button
-                    onClick={() => shareToWhatsApp(buildSingleMessageText(m, true, questionFor(i)))}
+                    onClick={() => shareAnswer(m, 'wa', questionFor(i))}
                     className="flex items-center gap-1 text-[10px] font-bold text-emerald-300 hover:text-white bg-[#25D366]/10 hover:bg-[#25D366] rounded-md px-2 py-1 transition-colors"
                   >
                     <MessageCircle className="w-3 h-3 fill-current" />
                     WhatsApp
                   </button>
                   <button
-                    onClick={() => shareToSms(buildSingleMessageText(m, true, questionFor(i)))}
+                    onClick={() => shareAnswer(m, 'sms', questionFor(i))}
                     className="flex items-center gap-1 text-[10px] font-bold text-sky-300 hover:text-white bg-sky-500/10 hover:bg-sky-500 rounded-md px-2 py-1 transition-colors"
                   >
                     <MessageSquare className="w-3 h-3" />
