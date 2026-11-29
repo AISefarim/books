@@ -7,14 +7,18 @@ export async function getWeeklyParasha(): Promise<string | null> {
   const now = Date.now();
   try {
     const c = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (c && typeof c.at === 'number' && now - c.at < 3 * 3600 * 1000) return c.name;
+    if (c && c.v === 2 && typeof c.at === 'number' && now - c.at < 3 * 3600 * 1000) return c.name;
   } catch { /* storage may be unavailable */ }
   try {
-    const r = await fetch('https://www.hebcal.com/shabbat?cfg=json&geonameid=5128581&M=on');
+    // From Saturday (New York time) on, look at the coming Shabbat: once Shabbat ends, people want the next parasha,
+    // and Hebcal's "this Shabbat" still names today's until midnight.
+    const ny = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
+    if (ny.getDay() === 6) ny.setDate(ny.getDate() + 1);
+    const r = await fetch(`https://www.hebcal.com/shabbat?cfg=json&geonameid=5128581&M=on&gy=${ny.getFullYear()}&gm=${ny.getMonth() + 1}&gd=${ny.getDate()}`);
     const j = await r.json();
     const item = (j.items || []).find((i: { category?: string }) => i.category === 'parashat');
     const name = item ? String(item.title).replace(/^Parashat\s+/i, '') : null;
-    try { localStorage.setItem(KEY, JSON.stringify({ at: now, name })); } catch { /* ignore */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ v: 2, at: now, name })); } catch { /* ignore */ }
     return name;
   } catch {
     return null;
