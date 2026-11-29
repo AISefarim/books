@@ -643,7 +643,14 @@ function buildLinkedShareText(m: ChatMessage, link: string, question?: string): 
 
 // WhatsApp needs its window opened during the tap (or the browser blocks it), so it opens first and is pointed at
 // the message once the answer is saved. If saving fails, the old short message (no link) goes out instead.
-async function shareAnswer(m: ChatMessage, via: 'wa' | 'sms', question?: string) {
+// The whole answer, untrimmed, with its sources and the usual links
+function buildFullShareText(m: ChatMessage, question?: string): string {
+  const q = question?.trim();
+  return appendLinks(`🎙️ *${BRAND_TITLE}*\n\n${q ? `*Q:* ${q}\n\n*A:* ` : ''}${markdownToPlainText(m.content)}${formatSourcesList(m.sources)}`);
+}
+
+async function shareAnswer(m: ChatMessage, via: 'wa' | 'sms', question?: string, mode: 'link' | 'full' = 'link') {
+  if (mode === 'full') { (via === 'wa' ? shareToWhatsApp : shareToSms)(buildFullShareText(m, question)); return; }
   if (EMBED) { (via === 'wa' ? shareToWhatsApp : shareToSms)(buildSingleMessageText(m, true, question)); return; }
   const w = via === 'wa' ? window.open('about:blank', '_blank') : null;
   const link = await saveSharedAnswer(m, question);
@@ -1051,6 +1058,7 @@ export function ChatPage({ onExit, embedded = false, books = NO_BOOKS, media = N
   const [guestRemaining, setGuestRemaining] = useState<number | null>(null);
   const [openSource, setOpenSource] = useState<Source | null>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [shareChoice, setShareChoice] = useState<{ i: number; via: 'wa' | 'sms' } | null>(null);   // WhatsApp/SMS: first 10 lines + link, or the whole answer
   const questionFor = (i: number): string | undefined => {
     for (let j = i - 1; j >= 0; j--) if (messages[j].role === 'user') return messages[j].content;
     return undefined;
@@ -1388,18 +1396,35 @@ export function ChatPage({ onExit, embedded = false, books = NO_BOOKS, media = N
                     {copiedIndex === i ? 'Copied' : 'Copy'}
                   </button>
                   <button
-                    onClick={() => shareAnswer(m, 'wa', questionFor(i))}
+                    onClick={() => setShareChoice(shareChoice?.i === i && shareChoice.via === 'wa' ? null : { i, via: 'wa' })}
                     className="flex items-center gap-1 text-[10px] font-bold text-emerald-300 hover:text-white bg-[#25D366]/10 hover:bg-[#25D366] rounded-md px-2 py-1 transition-colors"
                   >
                     <MessageCircle className="w-3 h-3 fill-current" />
                     WhatsApp
                   </button>
                   <button
-                    onClick={() => shareAnswer(m, 'sms', questionFor(i))}
+                    onClick={() => setShareChoice(shareChoice?.i === i && shareChoice.via === 'sms' ? null : { i, via: 'sms' })}
                     className="flex items-center gap-1 text-[10px] font-bold text-sky-300 hover:text-white bg-sky-500/10 hover:bg-sky-500 rounded-md px-2 py-1 transition-colors"
                   >
                     <MessageSquare className="w-3 h-3" />
                     SMS
+                  </button>
+                </div>
+              )}
+              {m.role === 'assistant' && shareChoice?.i === i && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="text-slate-400 font-bold mr-0.5">Share by {shareChoice.via === 'wa' ? 'WhatsApp' : 'SMS'}:</span>
+                  <button
+                    onClick={() => { const v = shareChoice.via; setShareChoice(null); shareAnswer(m, v, questionFor(i), 'link'); }}
+                    className="rounded-full border border-slate-600 bg-slate-800 hover:bg-slate-700 px-2.5 py-1 font-bold text-slate-200"
+                  >
+                    {EMBED ? 'A short preview' : 'First 10 lines + link to the full answer'}
+                  </button>
+                  <button
+                    onClick={() => { const v = shareChoice.via; setShareChoice(null); shareAnswer(m, v, questionFor(i), 'full'); }}
+                    className="rounded-full border border-slate-600 bg-slate-800 hover:bg-slate-700 px-2.5 py-1 font-bold text-slate-200"
+                  >
+                    The whole answer
                   </button>
                 </div>
               )}
