@@ -180,3 +180,17 @@ h1, h2, h3 {
 .tracking-widest { letter-spacing: 0.08em !important; }
 .tracking-wider { letter-spacing: 0.05em !important; }
 .tracking-tighter { letter-spacing: -0.01em !important; }
+
+/* Solid fills named exactly (bg-indigo-600 etc.): their pale labels and white text stay light. The general rule above
+   skips any element whose classes contain "00/2" etc. (meant for tints like bg-indigo-500/20), which also caught
+   solid boxes that carry a tinted shadow such as shadow-indigo-600/20 ("What we learned" in Super Daf). */
+:is(.bg-indigo-500, .bg-indigo-600, .bg-indigo-700, .bg-emerald-500, .bg-emerald-600, .bg-emerald-700, .bg-rose-500, .bg-rose-600,
+    .bg-sky-500, .bg-sky-600, .bg-blue-500, .bg-blue-600, .bg-violet-500, .bg-violet-600, .bg-purple-500, .bg-purple-600,
+    .bg-amber-500, .bg-amber-600) :is([class*="text-indigo-2"], [class*="text-indigo-3"], [class*="text-emerald-2"], [class*="text-emerald-3"],
+    [class*="text-amber-2"], [class*="text-amber-3"], [class*="text-violet-2"], [class*="text-sky-2"], [class*="text-rose-2"]) { color: rgb(255 255 255 / 0.82); }
+:is(.bg-indigo-500, .bg-indigo-600, .bg-indigo-700, .bg-emerald-500, .bg-emerald-600, .bg-emerald-700, .bg-rose-500, .bg-rose-600,
+    .bg-sky-500, .bg-sky-600, .bg-blue-500, .bg-blue-600, .bg-violet-500, .bg-violet-600, .bg-purple-500, .bg-purple-600,
+    .bg-amber-500, .bg-amber-600) .text-white,
+:is(.bg-indigo-500, .bg-indigo-600, .bg-indigo-700, .bg-emerald-500, .bg-emerald-600, .bg-emerald-700, .bg-rose-500, .bg-rose-600,
+    .bg-sky-500, .bg-sky-600, .bg-blue-500, .bg-blue-600, .bg-violet-500, .bg-violet-600, .bg-purple-500, .bg-purple-600,
+    .bg-amber-500, .bg-amber-600).text-white { color: #fff; }
