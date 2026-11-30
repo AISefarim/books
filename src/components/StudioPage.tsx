@@ -12,7 +12,7 @@ type Result = { parts: { title: string; answer: string }[]; sources: Source[] };
 
 const MODES: { id: Mode; label: string; blurb: string }[] = [
   { id: 'speech', label: 'Speech', blurb: 'Write a speech from a topic, or paste a draft and make it awesome. Always hook + wow factor + landing.' },
-  { id: 'research', label: 'Research dump', blurb: 'Four parallel deep searches (Gemara/Midrash, halachah, Kabbalah, Chassidut/mussar) merged into one big raw-material dump. Takes about 4 minutes.' },
+  { id: 'research', label: 'Deep Research', blurb: 'Four deep searches at once (Gemara/Midrash, halachah, Kabbalah, Chassidut/mussar), gathered into one full collection of sources. Takes about 4 minutes.' },
   { id: 'custom', label: 'Custom', blurb: 'Any task over the whole library, at whatever length it needs.' },
 ];
 
@@ -185,7 +185,7 @@ export default function StudioPage() {
             disabled={!canRun}
             className="px-6 py-2.5 rounded-full bg-amber-400 text-slate-900 font-black text-sm disabled:opacity-40 hover:bg-amber-300 transition-colors"
           >
-            {busy ? 'Working...' : mode === 'speech' ? (draft.trim() ? 'Make it awesome' : 'Write speech') : mode === 'research' ? 'Run research dump' : 'Run'}
+            {busy ? 'Working...' : mode === 'speech' ? (draft.trim() ? 'Make it awesome' : 'Write speech') : mode === 'research' ? 'Run Deep Research' : 'Run'}
           </button>
           {busy && (
             <>
