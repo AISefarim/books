@@ -388,7 +388,15 @@ export function VideoGrid({
 
   // Subfolders inside active main folder
   const currentSubfolders = selectedFolder 
-    ? (Array.from(new Set(folderItems.map(v => getFolderHierarchy(v).subfolder).filter(Boolean))) as string[]).sort()
+    ? (Array.from(new Set(folderItems.map(v => getFolderHierarchy(v).subfolder).filter(Boolean))) as string[]).sort((a, b) => {
+        // Subfolders follow the saved folder order when listed there (e.g. the Rambam's hilchot), else A-Z
+        const idxA = folderOrder ? folderOrder.indexOf(a) : -1;
+        const idxB = folderOrder ? folderOrder.indexOf(b) : -1;
+        if (idxA === -1 && idxB === -1) return a.localeCompare(b);
+        if (idxA === -1) return 1;
+        if (idxB === -1) return -1;
+        return idxA - idxB;
+      })
     : [];
 
   // Items currently being displayed in the active list (in subfolder, direct in folder, or flat folder)
